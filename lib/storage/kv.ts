@@ -7,7 +7,11 @@ export interface KVNamespaceLike {
   get(key: string): Promise<string | null>
   put(key: string, value: string): Promise<void>
   delete(key: string): Promise<void>
-  list(options?: { prefix?: string }): Promise<{ keys: { name: string }[] }>
+  list(options?: { prefix?: string; cursor?: string }): Promise<{
+    keys: { name: string }[]
+    list_complete?: boolean
+    cursor?: string
+  }>
 }
 
 const GROUP_PREFIX = 'group:'
@@ -26,6 +30,18 @@ export class KVSyncRepository implements SyncRepository {
     return raw ? (JSON.parse(raw) as T) : undefined
   }
 
+  // KV list returns at most 1,000 keys per call; follow the cursor to get them all.
+  private async listKeys(prefix: string): Promise<{ name: string }[]> {
+    const all: { name: string }[] = []
+    let cursor: string | undefined
+    do {
+      const page = await this.kv.list({ prefix, cursor })
+      all.push(...page.keys)
+      cursor = page.list_complete === false ? page.cursor : undefined
+    } while (cursor)
+    return all
+  }
+
   async createGroup(group: ScreenGroup): Promise<void> {
     await this.kv.put(`${GROUP_PREFIX}${group.id}`, JSON.stringify(group))
   }
@@ -35,7 +51,7 @@ export class KVSyncRepository implements SyncRepository {
   }
 
   async listGroups(): Promise<ScreenGroup[]> {
-    const { keys } = await this.kv.list({ prefix: GROUP_PREFIX })
+    const keys = await this.listKeys(GROUP_PREFIX)
     const groups = await Promise.all(keys.map((k) => this.getJSON<ScreenGroup>(k.name)))
     return groups
       .filter((g): g is ScreenGroup => g !== undefined)
@@ -52,7 +68,7 @@ export class KVSyncRepository implements SyncRepository {
   }
 
   async getScreens(groupId: string): Promise<Screen[]> {
-    const { keys } = await this.kv.list({ prefix: screenPrefix(groupId) })
+    const keys = await this.listKeys(screenPrefix(groupId))
     const screens = await Promise.all(keys.map((k) => this.getJSON<Screen>(k.name)))
     return screens
       .filter((s): s is Screen => s !== undefined)
@@ -68,7 +84,7 @@ export class KVSyncRepository implements SyncRepository {
   }
 
   async listReports(): Promise<SyncReport[]> {
-    const { keys } = await this.kv.list({ prefix: REPORT_PREFIX })
+    const keys = await this.listKeys(REPORT_PREFIX)
     const reports = await Promise.all(keys.map((k) => this.getJSON<SyncReport>(k.name)))
     return reports
       .filter((r): r is SyncReport => r !== undefined)

@@ -17,7 +17,13 @@ function json(body: unknown, status = 200): Response {
   })
 }
 
-export const onRequestPost = async (context: Ctx): Promise<Response> => {
+// Client-supplied size; a negative or huge value would break the canvas compare later.
+function dimension(value: FormDataEntryValue | null, fallback: number): number {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 && n <= 16384 ? n : fallback
+}
+
+export const onRequestPost =async (context: Ctx): Promise<Response> => {
   try {
     const groupId = context.params.id
     const repo = new KVSyncRepository(context.env.SIGNAGE_KV)
@@ -28,8 +34,8 @@ export const onRequestPost = async (context: Ctx): Promise<Response> => {
     const formData = await context.request.formData()
     const name = formData.get('name') as string | null
     const file = formData.get('screenshot') as File | null
-    const width = Number(formData.get('width')) || 1920
-    const height = Number(formData.get('height')) || 1080
+    const width = dimension(formData.get('width'), 1920)
+    const height = dimension(formData.get('height'), 1080)
 
     if (!name || !file) return json({ error: 'name and screenshot are required' }, 400)
     if (!ACCEPTED_SCREENSHOT_TYPES.has(file.type)) return json({ error: 'screenshot must be PNG, JPEG, or WebP' }, 400)
