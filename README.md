@@ -73,7 +73,7 @@ Deployed on **Cloudflare Pages** as a static export + Pages Functions:
 - Build command `npx next build`, output directory `out`.
 - Compatibility flag `nodejs_compat`.
 - Bind a KV namespace as `SIGNAGE_KV`.
-- Live at `signagesyncwatch.sudarshantechlabs.com`.
+- Live at `syncwatch-signage.sudarshantechlabs.com`.
 
 ## Production Checks
 
